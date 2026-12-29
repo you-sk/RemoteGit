@@ -22,6 +22,15 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet publish src/RemoteGit.Desktop -c Release -r win-x64 --self-contained true -o artifacts/win-x64
+      - name: Check self-contained Windows output
+        working-directory: artifacts/win-x64
+        shell: pwsh
+        run: |
+          foreach ($file in 'RemoteGit.Desktop.exe', 'coreclr.dll', 'hostfxr.dll', 'libSkiaSharp.dll', 'Avalonia.Fonts.Inter.dll') {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) {
+              throw "Missing publish output: $file"
+            }
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: RemoteGit-win-x64-${{ github.sha }}
