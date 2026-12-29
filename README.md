@@ -4,7 +4,7 @@
 
 A lightweight, mouse-first desktop Git client for local repositories, multiple SSH hosts, and Git worktrees.
 
-**Status: v0.1b / pre-alpha. Read-only inspection of local and SSH worktrees.**
+**Status: v0.1 / pre-alpha. Read-only inspection of local and SSH worktrees.**
 
 RemoteGit focuses on the present state of development: what changed, where it changed, and what to do next. It is not an IDE, history explorer, or AI agent. Git operations use Git CLI in the environment containing the working tree. SSH hosts are peers of the local machine, not a separate mode.
 
@@ -29,6 +29,23 @@ C# / Avalonia, Windows first. macOS and Linux are future supported platforms. In
 4. Use **Refresh** after external changes. If Git reports a warning, the status is marked incomplete even when the list is empty. Check the details and refresh after resolving the warning. **Remove registration** forgets the entire repository and keeps its files. If the registered worktree moves, remove its registration and add a valid worktree again.
 
 Registrations live in `RemoteGit/repositories.json` under the user's application data directory. The versioned JSON stores host IDs, aliases and paths. Existing v1 local registrations are read and upgraded on the next settings change. Startup reads this file without scanning repositories. Git commands time out after 20 seconds each. Output is limited to 2 MiB per command and untracked previews to 1 MiB. Previews require UTF-8, at most 20,000 lines and 16,384 characters per line. External diff and textconv are disabled. Use trusted repositories because Git can still apply configured filters.
+
+## Refresh a worktree
+
+Select a repository or worktree, click **Refresh**, or return to the app to
+reload the worktree list and selected status. If the selected file still
+appears in the same change group, its diff reloads too. An automatic refresh
+skips a busy workspace. It never fetches or scans other hosts.
+
+**Auto-refresh (30s)** is off by default. Enable it in the footer for periodic
+updates while the window is active. The preference is saved in the same JSON
+file as registrations. Startup still waits for you to select a repository.
+
+RemoteGit keeps up to eight recent worktree statuses in memory. **Stale**
+marks a previous result and its last read time while refreshing or after a
+failed or cancelled status read. Cached rows cannot open a diff until the
+read succeeds. Choose **Refresh** to resume after an error or cancellation.
+Status and diff contents are never saved to the settings file.
 
 ## Inspect a repository over SSH
 
@@ -109,7 +126,15 @@ RemoteGit は、作業中のブランチやファイルの変更をマウスで�
 
 **Remove registration** は、そのリポジトリと関連する worktree を一覧から外します。ディスク上のファイルは残ります。
 
-### SSH 対応版での確認方法（v0.1b 以降）
+### 最新の状態に更新する
+
+worktree を選んだときやアプリに戻ったときに、worktree 一覧と選択中の変更を再取得します。選択中のファイルが同じグループに残っていれば差分も更新します。
+
+画面下部の **Auto-refresh (30s)** をオンにすると、ウィンドウがアクティブな間、選択中の worktree だけを 30 秒ごとに更新します。処理中は次の更新を見送ります。初期値はオフで、変更は次回起動時も有効です。起動時に接続先を巡回することはありません。
+
+**Stale** は前回の取得結果を表示している印です。更新に失敗したときや更新を取り消したときは、取得時刻を確認し、**Refresh** で再試行してください。直近 8 件の worktree の状態はメモリ内だけに保持し、変更一覧や差分は設定ファイルに保存しません。
+
+### SSH 接続先の確認方法
 
 **+ SSH host** が表示されるビルドでは、SSH 接続先の作業ディレクトリも確認できます。
 手元の OpenSSH に接続先の別名を設定し、ホスト鍵を信頼できる経路で照合してから、ターミナルで初回接続を済ませてください。

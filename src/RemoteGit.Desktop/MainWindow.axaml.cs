@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -15,7 +16,22 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Opened += async (_, _) => await Model.LoadAsync();
-        Closed += (_, _) => Model.Cancel();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        timer.Tick += async (_, _) =>
+        {
+            if (IsActive) await Model.RefreshIfIdleAsync(periodic: true);
+        };
+        Activated += async (_, _) =>
+        {
+            timer.Start();
+            await Model.RefreshIfIdleAsync(periodic: false);
+        };
+        Deactivated += (_, _) => timer.Stop();
+        Closed += (_, _) =>
+        {
+            timer.Stop();
+            Model.Cancel();
+        };
     }
 
     private async Task<string?> Prompt(string title, string description, string action, string? initial = "")
@@ -84,6 +100,11 @@ public partial class MainWindow : Window
 
     private async void Remove(object? sender, RoutedEventArgs args) => await Model.RemoveAsync();
     private void Cancel(object? sender, RoutedEventArgs args) => Model.Cancel();
+
+    private async void ChangeAutoRefresh(object? sender, RoutedEventArgs args)
+    {
+        if (sender is CheckBox toggle) await Model.SetAutoRefreshAsync(toggle.IsChecked == true);
+    }
 
     private async void Refresh(object? sender, RoutedEventArgs args)
     {

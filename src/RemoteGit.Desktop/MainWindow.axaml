@@ -81,7 +81,8 @@
                 <Grid Grid.Column="2" RowDefinitions="Auto,*">
                     <TextBlock Classes="heading" Text="Changes"/>
                     <TextBlock Grid.Row="1" Classes="empty" Text="{Binding ChangeMessage}"/>
-                    <ListBox Grid.Row="1" IsEnabled="{Binding CanEdit}" ItemsSource="{Binding Files}" Background="Transparent" SelectionChanged="SelectFile">
+                    <ListBox Grid.Row="1" IsEnabled="{Binding CanPreview}" ItemsSource="{Binding Files}"
+                             SelectedItem="{Binding SelectedFile, Mode=OneWay}" Background="Transparent" SelectionChanged="SelectFile">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
                                 <Setter Property="IsEnabled" Value="{Binding IsFile, DataType=local:FileRow}"/>
@@ -100,8 +101,8 @@
                 </Grid>
                 <GridSplitter Grid.Column="3"/>
                 <Grid Grid.Column="4" RowDefinitions="Auto,*">
-                    <TextBlock Classes="heading" Text="{Binding DiffTitle}" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding DiffTitle}"/>
+                    <TextBlock Classes="heading" Text="{Binding PreviewHeading}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding PreviewHeading}"/>
                     <TextBlock Grid.Row="1" Classes="empty" Text="{Binding DiffMessage}"/>
                     <ListBox Grid.Row="1" ItemsSource="{Binding Lines}" Background="Transparent"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono">
@@ -131,6 +132,12 @@
                 </Grid>
             </Grid>
         </Border>
-        <TextBlock Grid.Row="3" Margin="20,9" FontSize="12" Text="{Binding Status}"/>
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="20,4">
+            <TextBlock VerticalAlignment="Center" FontSize="12" Text="{Binding Status}"
+                       ToolTip.Tip="{Binding Status}" TextTrimming="CharacterEllipsis"/>
+            <CheckBox Grid.Column="1" Content="Auto-refresh (30s)" IsChecked="{Binding AutoRefresh, Mode=OneWay}"
+                      IsEnabled="{Binding CanChangeRefresh}" Click="ChangeAutoRefresh"
+                      ToolTip.Tip="Refresh only the selected worktree while this window is active."/>
+        </Grid>
     </Grid>
 </Window>
