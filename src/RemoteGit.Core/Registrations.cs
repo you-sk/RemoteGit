@@ -4,7 +4,7 @@ namespace RemoteGit.Core;
 
 public sealed class Registrations(string file)
 {
-    private sealed record Settings(int Version, Repository[] Repositories, SshHost[]? Hosts = null);
+    private sealed record Settings(int Version, Repository[] Repositories, SshHost[]? Hosts = null, bool AutoRefresh = false);
 
     public static bool Contains(IEnumerable<Repository> repositories, Repository item) =>
         repositories.Any(r => r.HostId == item.HostId &&
@@ -12,9 +12,9 @@ public sealed class Registrations(string file)
 
     public Repository[] Load() => LoadWorkspace().Repositories;
 
-    public (Repository[] Repositories, SshHost[] Hosts) LoadWorkspace()
+    public (Repository[] Repositories, SshHost[] Hosts, bool AutoRefresh) LoadWorkspace()
     {
-        if (!File.Exists(file)) return ([], []);
+        if (!File.Exists(file)) return ([], [], false);
         var data = JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(file));
         if (data is not { Version: 1 or 2, Repositories: not null } ||
             (data.Version == 1 && (data.Hosts != null || data.Repositories.Any(r => r?.HostId != null))) ||
@@ -22,7 +22,7 @@ public sealed class Registrations(string file)
             throw new InvalidDataException("Unsupported or invalid repository settings.");
         var hosts = data.Hosts ?? [];
         Validate(data.Repositories, hosts);
-        return (data.Repositories, hosts);
+        return (data.Repositories, hosts, data.Version == 2 && data.AutoRefresh);
     }
 
     private static void Validate(Repository[] repositories, SshHost[] hosts)
@@ -41,7 +41,7 @@ public sealed class Registrations(string file)
         }
     }
 
-    public void Save(Repository[] repositories, SshHost[]? hosts = null)
+    public void Save(Repository[] repositories, SshHost[]? hosts = null, bool autoRefresh = false)
     {
         hosts ??= [];
         Validate(repositories, hosts);
@@ -49,7 +49,7 @@ public sealed class Registrations(string file)
         var temp = file + "." + Guid.NewGuid() + ".tmp";
         try
         {
-            File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Settings(2, repositories, hosts)));
+            File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Settings(2, repositories, hosts, autoRefresh)));
             File.Move(temp, file, true);
         }
         finally { File.Delete(temp); }
