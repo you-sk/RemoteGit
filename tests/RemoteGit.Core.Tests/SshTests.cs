@@ -107,7 +107,7 @@ public class SshTests
             File.WriteAllText(Path.Combine(path, name), "index\n");
             await Git("add", "--", name);
             File.WriteAllText(Path.Combine(path, name), "working\n");
-            File.WriteAllText(Path.Combine(path, "untracked ' $()\n"), "untracked\n");
+            File.WriteAllText(Path.Combine(path, "untracked ' $()\r\n"), "untracked\n");
 
             var local = new GitService(cli);
             var remote = new GitService(Executor("good"));

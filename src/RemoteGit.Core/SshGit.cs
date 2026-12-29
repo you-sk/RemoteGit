@@ -37,7 +37,9 @@ public sealed class SshGit : IGitExecutor
         {
             if (path.StartsWith('/') || path.Split('/').Contains(".."))
                 throw new InvalidDataException("Invalid untracked path.");
-            prefix = $"cd {Quote(directory)} && file={Quote(path)} || exit 1; " + """
+            // A Windows checkout may compile CRLF into raw strings. Normalize only
+            // the script, never the user-supplied paths (which may contain CR/LF).
+            const string guard = """
                 parent=$file
                 while [ "$parent" != "${parent%/*}" ]; do
                     parent=${parent%/*}
@@ -47,7 +49,9 @@ public sealed class SshGit : IGitExecutor
                     echo 'Untracked file unavailable, too large or unsupported.'
                     exit 0
                 fi
-                """ + "\n";
+                """;
+            prefix = $"cd {Quote(directory)} && file={Quote(path)} || exit 1; " +
+                guard.ReplaceLineEndings("\n") + "\n";
         }
         return prefix + "unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY " +
             "GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS; " +
