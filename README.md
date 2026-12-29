@@ -1,5 +1,7 @@
 # RemoteGit
 
+[日本語の説明](#日本語の説明)
+
 A lightweight, mouse-first desktop Git client for local repositories, multiple SSH hosts, and Git worktrees.
 
 **Status: v0.1a / pre-alpha. Read-only inspection of local Git repositories.**
@@ -70,3 +72,46 @@ RemoteGit is available under the [MIT license](LICENSE). The Windows x64
 self-contained build includes [third-party notices](THIRD-PARTY-NOTICES.txt).
 Keep `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the entire `licenses/` directory
 with the application when redistributing it.
+
+## 日本語の説明
+
+RemoteGit は、作業中のブランチやファイルの変更をマウスで確認できる軽量なデスクトップ Git クライアントです。
+同じリポジトリに複数の作業ディレクトリ（worktree）がある場合も、一覧から切り替えて、それぞれの変更を確認できます。
+
+現在は開発初期の**読み取り専用**版です。コミットやブランチの切り替え、同期には引き続き Git CLI などを使ってください。
+バージョンごとの開発予定は[ロードマップ](docs/roadmap.md)で確認できます。
+
+### Windows で試す
+
+1. Git をインストールし、ターミナルで `git --version` が実行できることを確認します。動作確認に使用したバージョンは Git 2.56.1 です。
+2. [Windows ZIP ワークフロー](https://github.com/you-sk/RemoteGit/actions/workflows/windows.yml)で、信頼できるブランチとコミットの実行結果を開きます。GitHub にログインし、**Artifacts** から `RemoteGit-win-x64-<sha>` をダウンロードします。保存期間は 7 日間です。
+3. ZIP をフォルダーごと展開し、`RemoteGit.Desktop.exe` を起動します。Windows x64 用の ZIP には .NET ランタイムが含まれています。
+
+### ローカルの変更を確認する
+
+1. **Workspaces** の **Local** で、既存の作業ディレクトリを登録します。Git が設定済みのフィルターを実行する場合があるため、信頼できるリポジトリを選んでください。ベアリポジトリは対象外です。
+2. worktree を選ぶと、そのブランチと変更一覧が表示されます。上流ブランチとの差は手元の参照に基づきます。RemoteGit は自動で fetch しません。
+3. ファイルを選ぶと右側に差分が表示されます。同じファイルをステージした後にさらに編集した場合は、**Staged**（ステージ済み）と **Unstaged**（未ステージ）の両方で、それぞれの差分を確認できます。**Conflicted** は競合中、**Untracked** は未追跡のファイルです。
+4. 外部ツールで変更したら **Refresh** を押します。警告が出たときは一覧が空でも変更がないとは限りません。詳細を確認し、原因を解消してから再度更新してください。
+
+**Remove registration** は、そのリポジトリと関連する worktree を一覧から外します。ディスク上のファイルは残ります。
+
+### SSH 対応版での確認方法（v0.1b 以降）
+
+**+ SSH host** が表示されるビルドでは、SSH 接続先の作業ディレクトリも確認できます。
+手元の OpenSSH に接続先の別名を設定し、ホスト鍵を信頼できる経路で照合してから、ターミナルで初回接続を済ませてください。
+接続先には POSIX 互換シェルと Git が必要です。
+
+1. 次のコマンドの `dev` を設定した別名に置き換え、パスワード入力なしで Git のバージョンが表示されることを確認します。
+
+   ```sh
+   ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes dev git --version
+   ```
+
+2. **+ SSH host** に別名だけを入力します。ホストを登録しただけでは接続しません。
+3. 登録したホストを選び、**+ SSH repository** に接続先の絶対パス（例 `/srv/projects/example`）を入力します。以降はローカルと同じ手順で差分を確認できます。
+
+### 開発とセキュリティ
+
+- ソースからのビルドとテストは、上の [Development](#development) のコマンドと[テスト方針](docs/testing.md)を参照してください。
+- 脆弱性の可能性がある場合は、公開 Issue への投稿を避け、[セキュリティポリシー](SECURITY.md)に沿って非公開で報告してください。日本語で報告できます。
