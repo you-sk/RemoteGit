@@ -17,22 +17,33 @@ public sealed class LocalGit(TimeSpan? timeout = null) : IGitExecutor
 
     private async Task<GitResult> ExecuteAsync(string directory, string[] arguments, CancellationToken token)
     {
-        var start = new ProcessStartInfo("git")
+        var start = GitProcess.StartInfo("git");
+        foreach (var arg in GitProcess.Arguments(directory, arguments))
+            start.ArgumentList.Add(arg);
+        return await GitProcess.RunAsync(start, timeout, token);
+    }
+}
+
+internal static class GitProcess
+{
+    public static IEnumerable<string> Arguments(string directory, string[] arguments)
+    {
+        if (directory.Contains('\0') || arguments.Any(a => a.Contains('\0')))
+            throw new ArgumentException("Git arguments cannot contain NUL.");
+        if (arguments.FirstOrDefault() != "diff") yield return "--literal-pathspecs";
+        foreach (var arg in new[] { "--no-pager", "-c", "core.fsmonitor=false",
+            "-c", "diff.suppressBlankEmpty=false", "-c", "diff.autoRefreshIndex=false", "-C", directory })
+            yield return arg;
+        foreach (var arg in arguments) yield return arg;
+    }
+
+    public static ProcessStartInfo StartInfo(string executable)
+    {
+        var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
-        // Tracked diffs supply explicit literal include/exclude pathspecs.
-        if (arguments.FirstOrDefault() != "diff")
-            start.ArgumentList.Add("--literal-pathspecs");
-        foreach (var arg in new[] { "--no-pager", "-c", "core.fsmonitor=false",
-            "-c", "diff.suppressBlankEmpty=false",
-            "-c", "diff.autoRefreshIndex=false", "-C", directory }.Concat(arguments))
-        {
-            if (arg.Contains('\0'))
-                throw new ArgumentException("Git arguments cannot contain NUL.");
-            start.ArgumentList.Add(arg);
-        }
         foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
             "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS" })
             start.Environment.Remove(name);
@@ -41,10 +52,16 @@ public sealed class LocalGit(TimeSpan? timeout = null) : IGitExecutor
         start.Environment["GIT_NO_LAZY_FETCH"] = "1";
         start.Environment["LC_ALL"] = "C";
 
+        return start;
+    }
+
+    public static async Task<GitResult> RunAsync(ProcessStartInfo start, TimeSpan? timeout, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        if (timeout == TimeSpan.Zero) throw new TimeoutException("Git timed out.");
+        if (timeout == TimeSpan.Zero) throw new TimeoutException($"{start.FileName} timed out.");
         deadline.CancelAfter(timeout ?? TimeSpan.FromSeconds(20));
-        using var process = Process.Start(start) ?? throw new IOException("Cannot start Git.");
+        using var process = Process.Start(start) ?? throw new IOException($"Cannot start {start.FileName}.");
         process.StandardInput.Close();
         using var registration = deadline.Token.Register(() =>
         {
@@ -81,7 +98,7 @@ public sealed class LocalGit(TimeSpan? timeout = null) : IGitExecutor
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException("Git timed out.");
+            throw new TimeoutException($"{start.FileName} timed out.");
         }
     }
 }

@@ -42,7 +42,7 @@ public static class Porcelain
     private static bool IsObjectId(string value) =>
         value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
-    public static List<Worktree> Worktrees(byte[] bytes)
+    public static List<Worktree> Worktrees(byte[] bytes, bool remote = false)
     {
         var result = new List<Worktree>();
         Worktree? current = null;
@@ -51,9 +51,9 @@ public static class Porcelain
             var parts = line.Split(' ', 2);
             if (parts[0] == "worktree" && parts.Length == 2 && current == null)
             {
-                if (!Path.IsPathFullyQualified(parts[1]))
+                if (!GitService.Absolute(parts[1], remote))
                     throw new InvalidDataException("Expected an absolute worktree path.");
-                current = new(Path.GetFullPath(parts[1]), null, null, result.Count == 0, false, false, false, false);
+                current = new(remote ? parts[1] : Path.GetFullPath(parts[1]), null, null, result.Count == 0, false, false, false, false);
                 continue;
             }
             if (current == null) throw new InvalidDataException("Invalid worktree record.");

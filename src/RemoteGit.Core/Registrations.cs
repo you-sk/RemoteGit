@@ -4,30 +4,52 @@ namespace RemoteGit.Core;
 
 public sealed class Registrations(string file)
 {
-    private sealed record Settings(int Version, Repository[] Repositories);
+    private sealed record Settings(int Version, Repository[] Repositories, SshHost[]? Hosts = null);
 
     public static bool Contains(IEnumerable<Repository> repositories, Repository item) =>
-        repositories.Any(r => GitService.Paths.Equals(r.CommonDirectory, item.CommonDirectory));
+        repositories.Any(r => r.HostId == item.HostId &&
+            (item.HostId == null ? GitService.Paths : StringComparer.Ordinal).Equals(r.CommonDirectory, item.CommonDirectory));
 
-    public Repository[] Load()
+    public Repository[] Load() => LoadWorkspace().Repositories;
+
+    public (Repository[] Repositories, SshHost[] Hosts) LoadWorkspace()
     {
-        if (!File.Exists(file)) return [];
+        if (!File.Exists(file)) return ([], []);
         var data = JsonSerializer.Deserialize<Settings>(File.ReadAllBytes(file));
-        if (data is not { Version: 1, Repositories: not null } ||
-            data.Repositories.Any(r => r == null || !Path.IsPathFullyQualified(r.Anchor ?? "") ||
-                !Path.IsPathFullyQualified(r.CommonDirectory ?? "")) ||
-            data.Repositories.Select(r => r.CommonDirectory).Distinct(GitService.Paths).Count() != data.Repositories.Length)
+        if (data is not { Version: 1 or 2, Repositories: not null } ||
+            (data.Version == 1 && (data.Hosts != null || data.Repositories.Any(r => r?.HostId != null))) ||
+            (data.Version == 2 && data.Hosts == null))
             throw new InvalidDataException("Unsupported or invalid repository settings.");
-        return data.Repositories;
+        var hosts = data.Hosts ?? [];
+        Validate(data.Repositories, hosts);
+        return (data.Repositories, hosts);
     }
 
-    public void Save(Repository[] repositories)
+    private static void Validate(Repository[] repositories, SshHost[] hosts)
     {
+        if (hosts.Any(h => h == null || h.Id == Guid.Empty || !SshHost.IsValid(h.Alias)) ||
+            hosts.DistinctBy(h => h.Id).Count() != hosts.Length ||
+            hosts.DistinctBy(h => h.Alias, StringComparer.OrdinalIgnoreCase).Count() != hosts.Length)
+            throw new InvalidDataException("Invalid or duplicate SSH alias.");
+        for (int i = 0; i < repositories.Length; i++)
+        {
+            var r = repositories[i];
+            if (r == null || !GitService.Absolute(r.Anchor, r.HostId.HasValue) ||
+                !GitService.Absolute(r.CommonDirectory, r.HostId.HasValue) ||
+                (r.HostId != null && !hosts.Any(h => h.Id == r.HostId)) || Contains(repositories.Take(i), r))
+                throw new InvalidDataException("Invalid or duplicate repository registration.");
+        }
+    }
+
+    public void Save(Repository[] repositories, SshHost[]? hosts = null)
+    {
+        hosts ??= [];
+        Validate(repositories, hosts);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temp = file + "." + Guid.NewGuid() + ".tmp";
         try
         {
-            File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Settings(1, repositories)));
+            File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(new Settings(2, repositories, hosts)));
             File.Move(temp, file, true);
         }
         finally { File.Delete(temp); }

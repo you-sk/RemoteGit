@@ -15,3 +15,11 @@
 ## 実機検証
 Windows を先行。UI のマウス操作、DPI/リサイズ、長い差分のスクロール、SSH config/agent、外部 Git 変更反映、接続不能 host、アプリ再起動。macOS/Linux は正式対応開始時に同じチェックを行う。
 Codex Cloud 上で headless/単体テストが成功しても GUI 実機成功とはみなさない。PR に未実施項目を明記。
+
+## v0.1b の SSH 統合テスト
+
+Linux で Release ビルド後、ルートで `bash tests/ssh-fixture.sh` を実行する。通常テストは `dotnet test -c Release --no-build --filter 'Category!=SshIntegration'`。単に dotnet test を実行した場合、専用環境のない SSH 統合テストはスキップされる。
+
+- Python 3、標準の OpenSSH client/server と /run/sshd を用意する。ホーム配下の一時ディレクトリに使い捨てのホスト鍵・クライアント鍵・known_hosts・専用 config を作成する。sshd は実行ユーザー権限で 127.0.0.1 の空きポートに限定し、テスト終了時に停止して鍵を破棄する。
+- 同じ一時リポジトリを Local と SSH から読み、worktree 一覧、変更、ステージ済み・未ステージ・未追跡の差分を比較する。空白・引用符・改行・非 ASCII を含むパス、サイズ上限、リンク、未知のホスト鍵、認証失敗、通信失敗、タイムアウトも確認する。
+- 実機では検証済みの SSH alias を複数設定し、アプリ再起動時に自動接続しないこと、障害のある接続先から Local や別の接続先に切り替えられることを確認する。実機の config・鍵をテストに流用しない。

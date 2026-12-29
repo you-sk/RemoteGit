@@ -28,4 +28,13 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore
       - run: dotnet build -c Release --no-restore
-      - run: dotnet test -c Release --no-build
+      - run: dotnet test -c Release --no-build --filter 'Category!=SshIntegration'
+      - name: Check Git reads over isolated loopback SSH
+        if: runner.os == 'Linux'
+        run: |
+          if [ ! -x /usr/sbin/sshd ]; then
+            sudo apt-get update
+            sudo apt-get install -y openssh-server
+          fi
+          sudo mkdir -p /run/sshd
+          bash tests/ssh-fixture.sh
