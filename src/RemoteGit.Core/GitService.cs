@@ -9,10 +9,20 @@ public sealed class GitService(IGitExecutor executor)
 
     private async Task<byte[]> Read(string path, CancellationToken token, params string[] args)
     {
-        var result = await executor.RunAsync(path, args, token).ConfigureAwait(false);
-        if (result.ExitCode != 0 && !(result.ExitCode == 1 && args.TakeWhile(a => a != "--").Contains("--no-index") && result.Output.Length > 0))
-            throw new IOException(string.IsNullOrEmpty(result.Error) ? $"Git exited with code {result.ExitCode}." : result.Error);
+        var result = await Execute(path, args, token).ConfigureAwait(false);
         return result.Output;
+    }
+
+    private async Task<GitResult> Execute(string path, string[] args, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var result = await executor.RunAsync(path, args, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        bool difference = result.ExitCode == 1 && result.Output.Length > 0 &&
+            args.TakeWhile(a => a != "--").Contains("--no-index");
+        if (result.ExitCode != 0 && !difference)
+            throw new IOException(string.IsNullOrEmpty(result.Error) ? $"Git exited with code {result.ExitCode}." : result.Error);
+        return result;
     }
 
     private async Task<string> Location(string path, string option, CancellationToken token)
@@ -51,8 +61,10 @@ public sealed class GitService(IGitExecutor executor)
     public async Task<GitStatus> StatusAsync(Repository repository, string root, CancellationToken token = default)
     {
         await Verify(repository, root, token).ConfigureAwait(false);
-        return Porcelain.Status(await Read(root, token, "status", "--porcelain=v2", "-z", "--branch",
-            "--ahead-behind", "--untracked-files=all", "--renames").ConfigureAwait(false));
+        var result = await Execute(root, ["status", "--porcelain=v2", "-z", "--branch",
+            "--ahead-behind", "--untracked-files=all", "--renames"], token).ConfigureAwait(false);
+        // Git can exit successfully after skipping directories it cannot read.
+        return Porcelain.Status(result.Output) with { Warning = result.Error };
     }
 
     public async Task<string> DiffAsync(Repository repository, string root, Change change, CancellationToken token = default)
@@ -72,14 +84,20 @@ public sealed class GitService(IGitExecutor executor)
                     throw new InvalidDataException("Directory changed to a link. Refresh to retry.");
             if (!file.Exists || file.LinkTarget != null || file.Length > 1024 * 1024)
                 return "Untracked file unavailable, too large or unsupported.";
-            args.AddRange(["--no-index", "--", "/dev/null"]);
+            args.AddRange(["--no-index", "--", "/dev/null", change.Path == "-" ? "./-" : change.Path]);
+        }
+        else if (change.Original is { } source)
+        {
+            // A rename can itself cross a file/directory boundary (a -> a/b).
+            if (change.Code == "C") args.AddRange(["--find-copies-harder", "--diff-filter=C"]);
+            else args.AddRange(["--find-renames", "--diff-filter=R"]);
+            args.AddRange(["--", ":(literal)" + source, ":(literal)" + change.Path]);
         }
         else
         {
-            args.Add("--");
-            if (change.Original != null) args.Add(change.Original);
+            // Literal pathspecs still recurse when a file is replaced by a directory.
+            args.AddRange(["--", ":(literal)" + change.Path, ":(exclude,literal)" + change.Path + "/"]);
         }
-        args.Add(change.Path == "-" && change.Kind == ChangeKind.Untracked ? "./-" : change.Path);
         var bytes = await Read(root, token, args.ToArray()).ConfigureAwait(false);
         if (bytes.Length == 0) return "No diff available. Refresh to check for external changes.";
         if (bytes.Contains((byte)0)) return "Binary file. Preview unavailable.";

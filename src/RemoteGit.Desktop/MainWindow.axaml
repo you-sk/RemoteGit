@@ -34,7 +34,7 @@
             <Button Grid.Column="2" Content="Cancel" IsVisible="{Binding CanCancel}" Click="Cancel"/>
             <Button Grid.Column="3" Content="Refresh" Click="Refresh" IsEnabled="{Binding CanRefresh}"/>
         </Grid>
-        <Expander Grid.Row="1" IsVisible="{Binding HasError}" Header="Unable to complete request · Details"
+        <Expander Grid.Row="1" IsVisible="{Binding HasError}" Header="Git or workspace message · Details"
                   HorizontalAlignment="Stretch" IsExpanded="True" Margin="12,0,12,8">
             <ScrollViewer MaxHeight="72">
                 <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
@@ -52,7 +52,7 @@
                 <Grid RowDefinitions="Auto,*,Auto">
                     <TextBlock Classes="heading" Text="Workspaces · Local"/>
                     <TextBlock Grid.Row="1" Classes="empty" Text="No repositories registered" IsVisible="{Binding Empty}"/>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Locations}" SelectedItem="{Binding Selected, Mode=OneWay}"
+                    <ListBox Grid.Row="1" IsEnabled="{Binding CanEdit}" ItemsSource="{Binding Locations}" SelectedItem="{Binding Selected, Mode=OneWay}"
                              SelectionChanged="SelectLocation" Background="Transparent">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:Location">
@@ -73,7 +73,7 @@
                 <Grid Grid.Column="2" RowDefinitions="Auto,*">
                     <TextBlock Classes="heading" Text="Changes"/>
                     <TextBlock Grid.Row="1" Classes="empty" Text="{Binding ChangeMessage}"/>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Files}" Background="Transparent" SelectionChanged="SelectFile">
+                    <ListBox Grid.Row="1" IsEnabled="{Binding CanEdit}" ItemsSource="{Binding Files}" Background="Transparent" SelectionChanged="SelectFile">
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
                                 <Setter Property="IsEnabled" Value="{Binding IsFile, DataType=local:FileRow}"/>

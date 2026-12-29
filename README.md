@@ -24,7 +24,7 @@ C# / Avalonia, Windows first. macOS and Linux are future supported platforms. In
 1. Use **Add repository** to choose a trusted existing working directory. A linked worktree and its main worktree share one registration. Bare repositories are unsupported.
 2. Choose a worktree under **Workspaces · Local**. Ahead/behind counts use local refs. RemoteGit never fetches to update them.
 3. Select a file under **Staged**, **Unstaged**, **Conflicted** or **Untracked**. A file can appear in two groups and counts once in the footer. Ordinary unified diffs show old and new line numbers. Combined conflict diffs retain Git's raw format.
-4. Use **Refresh** after external changes. **Remove registration** forgets the entire repository and keeps its files. If the registered worktree moves, remove its registration and add a valid worktree again.
+4. Use **Refresh** after external changes. If Git reports a warning, the status is marked incomplete even when the list is empty. Check the details and refresh after resolving the warning. **Remove registration** forgets the entire repository and keeps its files. If the registered worktree moves, remove its registration and add a valid worktree again.
 
 Registrations live in `RemoteGit/repositories.json` under the user's application data directory. Only paths and a schema version are saved. Startup reads this file without scanning repositories. Git commands time out after 20 seconds each. Output is limited to 2 MiB per command and untracked previews to 1 MiB. Previews require UTF-8, at most 20,000 lines and 16,384 characters per line. External diff and textconv are disabled. Use trusted repositories because Git can still apply configured filters.
 

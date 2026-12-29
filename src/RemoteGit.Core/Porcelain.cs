@@ -12,6 +12,8 @@ public sealed record Change(string Path, ChangeKind Kind, string Code, string? O
 public sealed record GitStatus(string Branch, string? Head, string? Upstream, int? Ahead, int? Behind,
     IReadOnlyList<Change> Changes)
 {
+    public string Warning { get; init; } = "";
+    public bool IsClean => Changes.Count == 0 && Warning.Length == 0;
     public int Count => Changes.Select(c => c.Path).Distinct().Count();
 }
 
@@ -37,6 +39,9 @@ public static class Porcelain
         }
     }
 
+    private static bool IsObjectId(string value) =>
+        value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
+
     public static List<Worktree> Worktrees(byte[] bytes)
     {
         var result = new List<Worktree>();
@@ -46,15 +51,31 @@ public static class Porcelain
             var parts = line.Split(' ', 2);
             if (parts[0] == "worktree" && parts.Length == 2 && current == null)
             {
+                if (!Path.IsPathFullyQualified(parts[1]))
+                    throw new InvalidDataException("Expected an absolute worktree path.");
                 current = new(Path.GetFullPath(parts[1]), null, null, result.Count == 0, false, false, false, false);
                 continue;
             }
             if (current == null) throw new InvalidDataException("Invalid worktree record.");
             switch (parts[0])
             {
-                case "": result.Add(current); current = null; break;
-                case "HEAD": current = current with { Head = parts.Last() }; break;
-                case "branch": current = current with { Branch = parts.Last().ReplacePrefix("refs/heads/") }; break;
+                case "":
+                    if (!current.Bare && (current.Head == null || current.Detached == (current.Branch != null)))
+                        throw new InvalidDataException("Missing or conflicting worktree state.");
+                    result.Add(current);
+                    current = null;
+                    break;
+                case "HEAD":
+                    if (parts.Length != 2 || !IsObjectId(parts[1]))
+                        throw new InvalidDataException("Invalid worktree HEAD.");
+                    current = current with { Head = parts[1] };
+                    break;
+                case "branch":
+                    const string prefix = "refs/heads/";
+                    if (parts.Length != 2 || !parts[1].StartsWith(prefix, StringComparison.Ordinal) || parts[1] == prefix)
+                        throw new InvalidDataException("Invalid worktree branch.");
+                    current = current with { Branch = parts[1][prefix.Length..] };
+                    break;
                 case "detached": current = current with { Detached = true }; break;
                 case "locked": current = current with { Locked = true }; break;
                 case "prunable": current = current with { Prunable = true }; break;
@@ -64,9 +85,6 @@ public static class Porcelain
         if (current != null || result.Count == 0) throw new InvalidDataException("Incomplete worktree list.");
         return result;
     }
-
-    private static string ReplacePrefix(this string value, string prefix) =>
-        value.StartsWith(prefix, StringComparison.Ordinal) ? value[prefix.Length..] : value;
 
     public static GitStatus Status(byte[] bytes)
     {
@@ -119,7 +137,8 @@ public static class Porcelain
             if (xy[0] != '.') changes.Add(new(path, ChangeKind.Staged, xy[..1], xy[0] is 'R' or 'C' ? original : null));
             if (xy[1] != '.') changes.Add(new(path, ChangeKind.Unstaged, xy[1..], xy[1] is 'R' or 'C' ? original : null));
         }
-        if (branch == null || head == null) throw new InvalidDataException("Missing branch status.");
+        if (string.IsNullOrEmpty(branch) || head == null || (head != "(initial)" && !IsObjectId(head)))
+            throw new InvalidDataException("Invalid or missing branch status.");
         return new(branch, head == "(initial)" ? null : head, upstream, ahead, behind, changes);
     }
 }

@@ -22,14 +22,19 @@ public sealed class LocalGit(TimeSpan? timeout = null) : IGitExecutor
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
-        foreach (var arg in new[] { "--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false",
+        // Tracked diffs supply explicit literal include/exclude pathspecs.
+        if (arguments.FirstOrDefault() != "diff")
+            start.ArgumentList.Add("--literal-pathspecs");
+        foreach (var arg in new[] { "--no-pager", "-c", "core.fsmonitor=false",
+            "-c", "diff.suppressBlankEmpty=false",
             "-c", "diff.autoRefreshIndex=false", "-C", directory }.Concat(arguments))
         {
             if (arg.Contains('\0'))
                 throw new ArgumentException("Git arguments cannot contain NUL.");
             start.ArgumentList.Add(arg);
         }
-        foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY" })
+        foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+            "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS" })
             start.Environment.Remove(name);
         start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";

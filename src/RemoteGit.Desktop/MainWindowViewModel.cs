@@ -200,9 +200,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                     rows.Add(new(change.Original == null ? change.Path : $"{change.Original} → {change.Path}", change));
             }
             Files = rows;
-            ChangeMessage = rows.Count == 0 ? "Working tree clean" : "";
+            ChangeMessage = state.IsClean ? "Working tree clean" : rows.Count == 0 ? "Status incomplete" : "";
+            if (state.Warning.Length > 0) Error = state.Warning;
             workspace = new(tree.Path, state.Count);
-            Status = $"Local   ·   {workspace.ChangeCount} changed files   ·   Refreshed {DateTime.Now:T}";
+            string count = state.Warning.Length > 0 ? "Status incomplete" : $"{workspace.ChangeCount} changed files";
+            Status = $"Local   ·   {count}   ·   Refreshed {DateTime.Now:T}";
         }
         catch (Exception e) when (!token.IsCancellationRequested)
         {

@@ -85,6 +85,7 @@ public sealed class LocalGitTests : IDisposable
         await Run("config", "diff.external", "does-not-exist");
         await Run("config", "diff.check.textconv", "does-not-exist");
         File.WriteAllText(FileName(".git/info/attributes"), "* diff=check\n");
+        await Run("config", "diff.renames", "false");
         await Run("mv", "tracked", "new name");
         var item = Assert.Single((await service.StatusAsync(repo, repo.Anchor)).Changes);
         Assert.Equal("tracked", item.Original);
@@ -92,6 +93,49 @@ public sealed class LocalGitTests : IDisposable
         File.Delete(FileName("new name"));
         var deleted = (await service.StatusAsync(repo, repo.Anchor)).Changes.Single(c => c.Code == "D");
         Assert.Contains("-old", await service.DiffAsync(repo, repo.Anchor, deleted));
+    }
+
+    [Fact]
+    public async Task StagedDeletionExcludesFilesInsideReplacementDirectory()
+    {
+        var repo = await Init();
+        await Run("rm", "tracked");
+        Directory.CreateDirectory(FileName("tracked"));
+        File.WriteAllText(FileName("tracked/child"), "unrelated\n");
+        await Run("add", "tracked/child");
+        var changes = (await service.StatusAsync(repo, repo.Anchor)).Changes;
+        var deletion = changes.Single(c => c.Path == "tracked");
+        var diff = await service.DiffAsync(repo, repo.Anchor, deletion);
+        Assert.Contains("-old", diff);
+        Assert.DoesNotContain("child", diff);
+        Assert.DoesNotContain("unrelated", diff);
+    }
+
+    [Fact]
+    public async Task RenameIntoDirectoryWithSameNameStillIncludesBothSides()
+    {
+        var repo = await Init();
+        File.Move(FileName("tracked"), FileName("temp"));
+        Directory.CreateDirectory(FileName("tracked"));
+        File.Move(FileName("temp"), FileName("tracked/child"));
+        await Run("add", "-A");
+        var change = Assert.Single((await service.StatusAsync(repo, repo.Anchor)).Changes);
+        var diff = await service.DiffAsync(repo, repo.Anchor, change);
+        Assert.Contains("rename from tracked", diff);
+        Assert.Contains("rename to tracked/child", diff);
+    }
+
+    [Fact]
+    public async Task StagedDiffTreatsWildcardCharactersLiterally()
+    {
+        var repo = await Init();
+        File.WriteAllText(FileName("[ab]"), "chosen\n");
+        File.WriteAllText(FileName("a"), "other\n");
+        await Run("add", "-A");
+        var changes = (await service.StatusAsync(repo, repo.Anchor)).Changes;
+        var diff = await service.DiffAsync(repo, repo.Anchor, changes.Single(c => c.Path == "[ab]"));
+        Assert.Contains("+chosen", diff);
+        Assert.DoesNotContain("+other", diff);
     }
 
     [Fact]
