@@ -1,0 +1,23 @@
+<Project>
+    <!-- Copy the original package notices without fetching anything at publish time. -->
+    <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'">
+        <None Include="../../LICENSE;../../THIRD-PARTY-NOTICES.txt"
+              Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="../../licenses/*"
+              Link="licenses/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/avalonia.angle.windows.natives/2.1.27548.20260419/LICENSE"
+              Link="licenses/ANGLE-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/skiasharp.nativeassets.win32/3.119.4/LICENSE.txt"
+              Link="licenses/SkiaSharp-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/skiasharp.nativeassets.win32/3.119.4/THIRD-PARTY-NOTICES.txt"
+              Link="licenses/SkiaSharp-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/harfbuzzsharp.nativeassets.win32/8.3.1.3/LICENSE.txt"
+              Link="licenses/HarfBuzzSharp-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/harfbuzzsharp.nativeassets.win32/8.3.1.3/THIRD-PARTY-NOTICES.txt"
+              Link="licenses/HarfBuzzSharp-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/microsoft.netcore.app.runtime.win-x64/10.0.16/LICENSE.TXT"
+              Link="licenses/dotnet-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+        <None Include="$(NuGetPackageRoot)/microsoft.netcore.app.runtime.win-x64/10.0.16/THIRD-PARTY-NOTICES.TXT"
+              Link="licenses/dotnet-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

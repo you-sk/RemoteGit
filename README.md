@@ -56,4 +56,9 @@ DPI settings on Windows.
 - [Testing](docs/testing.md)
 - [First Codex task](docs/bootstrap-task.md)
 
-License: [MIT](LICENSE). Initially developed in a private repository.
+## Licenses
+
+RemoteGit is available under the [MIT license](LICENSE). The Windows x64
+self-contained build includes [third-party notices](THIRD-PARTY-NOTICES.txt).
+Keep `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the entire `licenses/` directory
+with the application when redistributing it.
