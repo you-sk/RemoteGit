@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RemoteGit.Core/RemoteGit.Core.csproj" />
+    <Project Path="src/RemoteGit.Desktop/RemoteGit.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RemoteGit.Core.Tests/RemoteGit.Core.Tests.csproj" />
+  </Folder>
+</Solution>
