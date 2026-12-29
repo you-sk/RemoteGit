@@ -1,8 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:RemoteGit.Desktop"
+        xmlns:core="using:RemoteGit.Core" xmlns:local="using:RemoteGit.Desktop"
         x:Class="RemoteGit.Desktop.MainWindow" x:DataType="local:MainWindowViewModel"
-        Title="RemoteGit" Width="1080" Height="680" MinWidth="740" MinHeight="360">
+        Title="RemoteGit" Width="1240" Height="680" MinWidth="860" MinHeight="360">
     <Window.Styles>
         <Style Selector="TextBlock.heading">
             <Setter Property="FontSize" Value="16"/>
@@ -22,38 +22,107 @@
             <Setter Property="ResizeDirection" Value="Columns"/>
         </Style>
     </Window.Styles>
-    <Grid RowDefinitions="Auto,*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="16" Margin="20,14">
-            <Border Background="{DynamicResource SystemControlHighlightAccentBrush}" Width="4" CornerRadius="2"/>
-            <TextBlock Text="RemoteGit" FontSize="18" FontWeight="Bold"/>
-            <TextBlock Text="{Binding Selection}" VerticalAlignment="Center"/>
-        </StackPanel>
-        <Border Grid.Row="1" BorderThickness="0,1"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,12" ColumnSpacing="16">
+            <Button Content="+ Add repository" Click="Add" IsEnabled="{Binding CanEdit}" Classes="accent"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Selection}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Selection}"/>
+                <TextBlock Text="{Binding Summary}" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Summary}"/>
+            </StackPanel>
+            <Button Grid.Column="2" Content="Cancel" IsVisible="{Binding CanCancel}" Click="Cancel"/>
+            <Button Grid.Column="3" Content="Refresh" Click="Refresh" IsEnabled="{Binding CanRefresh}"/>
+        </Grid>
+        <Expander Grid.Row="1" IsVisible="{Binding HasError}" Header="Git or workspace message · Details"
+                  HorizontalAlignment="Stretch" IsExpanded="True" Margin="12,0,12,8">
+            <ScrollViewer MaxHeight="72">
+                <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+            </ScrollViewer>
+        </Expander>
+        <Border Grid.Row="2" BorderThickness="0,1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" MinWidth="190"/>
+                    <ColumnDefinition Width="2.4*" MinWidth="210"/>
                     <ColumnDefinition Width="4"/>
                     <ColumnDefinition Width="3*" MinWidth="200"/>
                     <ColumnDefinition Width="4"/>
-                    <ColumnDefinition Width="4*" MinWidth="200"/>
+                    <ColumnDefinition Width="5*" MinWidth="240"/>
                 </Grid.ColumnDefinitions>
-                <Grid RowDefinitions="Auto,*">
-                    <TextBlock Classes="heading" Text="Workspaces"/>
-                    <TextBlock Grid.Row="1" Classes="empty" Text="No repositories registered"/>
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <TextBlock Classes="heading" Text="Workspaces · Local"/>
+                    <TextBlock Grid.Row="1" Classes="empty" Text="No repositories registered" IsVisible="{Binding Empty}"/>
+                    <ListBox Grid.Row="1" IsEnabled="{Binding CanEdit}" ItemsSource="{Binding Locations}" SelectedItem="{Binding Selected, Mode=OneWay}"
+                             SelectionChanged="SelectLocation" Background="Transparent">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:Location">
+                                <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Path}">
+                                    <Border Width="{Binding Indent}"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button Grid.Row="2" Margin="12" Content="Remove registration" IsEnabled="{Binding CanRefresh}"
+                            ToolTip.Tip="Remove this repository from the list. Files are kept." Click="Remove"/>
                 </Grid>
                 <GridSplitter Grid.Column="1"/>
                 <Grid Grid.Column="2" RowDefinitions="Auto,*">
                     <TextBlock Classes="heading" Text="Changes"/>
-                    <TextBlock Grid.Row="1" Classes="empty" Text="Changes appear here when a worktree is selected."/>
+                    <TextBlock Grid.Row="1" Classes="empty" Text="{Binding ChangeMessage}"/>
+                    <ListBox Grid.Row="1" IsEnabled="{Binding CanEdit}" ItemsSource="{Binding Files}" Background="Transparent" SelectionChanged="SelectFile">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="IsEnabled" Value="{Binding IsFile, DataType=local:FileRow}"/>
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:FileRow">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Text="{Binding Code}" Width="30" IsVisible="{Binding IsFile}" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" ToolTip.Tip="{Binding Title}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
                 <GridSplitter Grid.Column="3"/>
                 <Grid Grid.Column="4" RowDefinitions="Auto,*">
-                    <TextBlock Classes="heading" Text="Diff"/>
-                    <TextBlock Grid.Row="1" Classes="empty" Text="No file selected"/>
+                    <TextBlock Classes="heading" Text="{Binding DiffTitle}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding DiffTitle}"/>
+                    <TextBlock Grid.Row="1" Classes="empty" Text="{Binding DiffMessage}"/>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Lines}" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="4,0"/>
+                                <Setter Property="MinHeight" Value="20"/>
+                                <Setter Property="Margin" Value="0"/>
+                            </Style>
+                            <Style Selector="Grid.added">
+                                <Setter Property="Background" Value="#3024B47E"/>
+                            </Style>
+                            <Style Selector="Grid.removed">
+                                <Setter Property="Background" Value="#30ED5252"/>
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="core:DiffLine">
+                                <Grid ColumnDefinitions="48,48,Auto" Classes.added="{Binding Added}" Classes.removed="{Binding Removed}">
+                                    <TextBlock Text="{Binding Old}" Opacity="0.65" TextAlignment="Right"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding New}" Opacity="0.65" TextAlignment="Right"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Text}" Margin="12,0"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </Grid>
         </Border>
-        <TextBlock Grid.Row="2" Margin="20,9" FontSize="12" Text="{Binding Status}"/>
+        <TextBlock Grid.Row="3" Margin="20,9" FontSize="12" Text="{Binding Status}"/>
     </Grid>
 </Window>
