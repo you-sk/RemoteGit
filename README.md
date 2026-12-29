@@ -2,7 +2,7 @@
 
 A lightweight, mouse-first desktop Git client for local repositories, multiple SSH hosts, and Git worktrees.
 
-**Status: Bootstrap / pre-alpha. Only the resizable desktop shell and empty states are available.**
+**Status: v0.1a / pre-alpha. Read-only inspection of local Git repositories.**
 
 RemoteGit focuses on the present state of development: what changed, where it changed, and what to do next. It is not an IDE, history explorer, or AI agent. Git operations use Git CLI in the environment containing the working tree. SSH hosts are peers of the local machine, not a separate mode.
 
@@ -17,14 +17,22 @@ RemoteGit focuses on the present state of development: what changed, where it ch
 
 ## Platform and prerequisites
 
-C# / Avalonia, Windows first. macOS and Linux are future supported platforms. Future Git operations will require local Git and OpenSSH; remote hosts need Git and a supported shell. No remote agent, filesystem mount, GitHub API dependency, or embedded AI.
+C# / Avalonia, Windows first. macOS and Linux are future supported platforms. Install Git on PATH (tested with Git 2.56.1). Git must support worktree list --porcelain -z and rev-parse --path-format=absolute. SSH support is planned for v0.1b. No remote agent, filesystem mount, GitHub API dependency, or embedded AI.
+
+## Inspect a local repository
+
+1. Use **Add repository** to choose a trusted existing working directory. A linked worktree and its main worktree share one registration. Bare repositories are unsupported.
+2. Choose a worktree under **Workspaces · Local**. Ahead/behind counts use local refs. RemoteGit never fetches to update them.
+3. Select a file under **Staged**, **Unstaged**, **Conflicted** or **Untracked**. A file can appear in two groups and counts once in the footer. Ordinary unified diffs show old and new line numbers. Combined conflict diffs retain Git's raw format.
+4. Use **Refresh** after external changes. **Remove registration** forgets the entire repository and keeps its files. If the registered worktree moves, remove its registration and add a valid worktree again.
+
+Registrations live in `RemoteGit/repositories.json` under the user's application data directory. Only paths and a schema version are saved. Startup reads this file without scanning repositories. Git commands time out after 20 seconds each. Output is limited to 2 MiB per command and untracked previews to 1 MiB. Previews require UTF-8, at most 20,000 lines and 16,384 characters per line. External diff and textconv are disabled. Use trusted repositories because Git can still apply configured filters.
 
 ## Development
 
 Install the exact .NET 10 LTS SDK in `global.json` (10.0.405).
 The desktop uses Avalonia 12.2.2 with Fluent and the bundled Inter font.
-Bootstrap has no Git or SSH runtime requirement. The cloud checkout was
-verified with Git 2.56.1. Run these commands from the repository root.
+Tests use temporary local Git repositories. Run these commands from the repository root.
 
 ```sh
 dotnet restore
