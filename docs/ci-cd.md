@@ -17,4 +17,4 @@
 - PR はビルド/テストの結果と実機未確認項目を記録。Actions の利用量/容量を意識し不要な matrix は作らない。
 - 自動公開/自動マージなし。Release は明示承認後。
 
-初回は文書のみのため実行可能 workflow はまだ置かない。Bootstrap PR で有効な実プロジェクトを対象とした workflow を追加する。
+Bootstrap では [CI](../.github/workflows/ci.yml) と [Windows ZIP](../.github/workflows/windows.yml) を実行する。ZIP 作成前に実行ファイル、ランタイム、描画ライブラリ、フォントの存在を確認する。Windows 実機での起動確認は別途行う。
