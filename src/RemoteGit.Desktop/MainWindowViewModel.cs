@@ -37,7 +37,7 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
     private bool loaded;
     private bool refreshing;
     private bool paused;
-    private sealed record Snapshot(Repository Repository, string Path, GitStatus State, DateTimeOffset ReadAt);
+    private sealed record Snapshot(Repository Repository, Worktree Tree, GitStatus State, DateTimeOffset ReadAt);
     private const int CacheLimit = 8;
     private readonly List<Snapshot> recent = [];
     private Snapshot? snapshot;
@@ -311,7 +311,7 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
         if (!Files.SequenceEqual(rows)) Files = rows;
         ChangeMessage = state.IsClean ? "Working tree clean" : rows.Count == 0 ? "Status incomplete" : "";
         Error = state.Warning.Length > 0 ? state.Warning : null;
-        workspace = new(entry.Path, state.Count);
+        workspace = new(entry.Tree.Path, state.Count);
         string count = state.Warning.Length > 0 ? "Status incomplete" : $"{workspace.ChangeCount} changed files";
         Status = $"{HostName}   ·   {count}   ·   Refreshed {entry.ReadAt:G}";
     }
@@ -323,7 +323,7 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
         var token = current.Token;
         // Keep the list and its scroll position when refreshing the same worktree.
         var sameTree = snapshot != null && location.Repository == snapshot.Repository &&
-            location.Path == snapshot.Path;
+            location.Path == snapshot.Tree.Path;
         var previous = sameTree ? SelectedFile?.Change : null;
         if (!sameTree) Clear(location);
         else
@@ -340,8 +340,9 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
         var git = Service(location.Host);
         refreshing = CanCancel = true;
         snapshot = recent.Find(entry => entry.Repository == location.Repository &&
-            git.PathComparer.Equals(entry.Path, location.Path));
+            git.PathComparer.Equals(entry.Tree.Path, location.Path));
         if (!sameTree && snapshot != null) Display(snapshot);
+        bool reloadingDiff = false;
         Progress("Loading worktrees…");
         Notify();
         try
@@ -352,8 +353,9 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
             bool changed = !trees.TryGetValue(repo, out var old) || !old.SequenceEqual(list);
             trees[repo] = list;
             var tree = list.Find(t => git.PathComparer.Equals(t.Path, location.Path));
-            recent.RemoveAll(entry => entry.Repository == repo &&
-                !list.Any(item => git.PathComparer.Equals(item.Path, entry.Path) && !item.Prunable && !item.Bare));
+            // A path can outlive its checkout. Invalidate both visible and background
+            // snapshots before publishing new branch / HEAD / availability metadata.
+            recent.RemoveAll(entry => entry.Repository == repo && !list.Contains(entry.Tree));
             if (tree == null)
             {
                 // A removed linked worktree must not show its files under the anchor.
@@ -363,58 +365,55 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
             }
             Selected = new(location.Host, repo, tree);
             workspace = new(tree.Path);
+            if (snapshot != null && snapshot.Tree != tree)
+            {
+                snapshot = null;
+                Summary = "Status not loaded";
+                Files = [];
+                ResetPreview();
+                Progress("Loading worktrees…");
+            }
             if (changed) Rebuild();
+            token.ThrowIfCancellationRequested();
             if (tree.Prunable || tree.Bare)
                 throw new IOException(tree.Bare ? "Bare repositories are unsupported." : "Worktree is unavailable.");
             Progress("Reading changes…");
             Notify();
             var state = await git.StatusAsync(repo, tree.Path, token);
             token.ThrowIfCancellationRequested();
-            snapshot = new(repo, tree.Path, state, DateTimeOffset.Now);
-            recent.RemoveAll(entry => entry.Repository == repo && git.PathComparer.Equals(entry.Path, tree.Path));
+            snapshot = new(repo, tree, state, DateTimeOffset.Now);
+            recent.RemoveAll(entry => entry.Repository == repo && git.PathComparer.Equals(entry.Tree.Path, tree.Path));
             recent.Insert(0, snapshot);
             if (recent.Count > CacheLimit) recent.RemoveAt(recent.Count - 1);
-            refreshing = false;
             Display(snapshot);
             if (previous != null && Files.Find(row => row.Change?.Kind == previous.Kind &&
                 row.Change.Path == previous.Path) is { } match)
-                await PreviewAsync(match);
+            {
+                reloadingDiff = true;
+                await ReadPreviewAsync(match, token);
+            }
             else ResetPreview();
         }
         catch (Exception e) when (!token.IsCancellationRequested)
         {
-            StopRefresh($"Status unavailable on {HostName}");
+            StopRefresh(reloadingDiff
+                ? $"Diff unavailable on {HostName}" : $"Status unavailable on {HostName}");
             Error = e.Message;
         }
         catch (Exception) when (token.IsCancellationRequested) { }
         finally
         {
-            if (!token.IsCancellationRequested) { CanCancel = false; Notify(); }
+            if (!token.IsCancellationRequested) { refreshing = CanCancel = false; Notify(); }
         }
     }
 
     public async Task PreviewAsync(FileRow row)
     {
         if (!CanPreview || Selected?.Tree == null || Selected.Repository == null || row.Change == null || !Files.Contains(row)) return;
-        bool sameFile = SelectedFile == row;
-        SelectedFile = row;
-        var target = Selected;
         CancelRead();
         var token = current.Token;
         CanCancel = true;
-        Error = snapshot?.State.Warning is { Length: > 0 } warning ? warning : null;
-        if (!sameFile) Lines = [];
-        DiffTitle = $"{row.Change.Kind} · {row.Change.Path}";
-        DiffMessage = Lines.Count == 0 ? "Reading diff…" : "";
-        Notify();
-        try
-        {
-            var patch = await Service(target.Host).DiffAsync(target.Repository, target.Path, row.Change, token);
-            var lines = await Task.Run(() => DiffLine.Parse(patch), token);
-            token.ThrowIfCancellationRequested();
-            if (!Lines.SequenceEqual(lines)) Lines = lines;
-            DiffMessage = "";
-        }
+        try { await ReadPreviewAsync(row, token); }
         catch (Exception e) when (!token.IsCancellationRequested)
         {
             ResetPreview();
@@ -426,5 +425,24 @@ public sealed class MainWindowViewModel(Registrations? settings = null) : INotif
         {
             if (!token.IsCancellationRequested) { CanCancel = false; Notify(); }
         }
+    }
+
+    // A diff reloaded as part of a refresh shares its cancellation and retry policy.
+    private async Task ReadPreviewAsync(FileRow row, CancellationToken token)
+    {
+        var target = Selected!;
+        var change = row.Change!;
+        bool sameFile = SelectedFile == row;
+        SelectedFile = row;
+        Error = snapshot?.State.Warning is { Length: > 0 } warning ? warning : null;
+        if (!sameFile) Lines = [];
+        DiffTitle = $"{change.Kind} · {change.Path}";
+        DiffMessage = Lines.Count == 0 ? "Reading diff…" : "";
+        Notify();
+        var patch = await Service(target.Host).DiffAsync(target.Repository!, target.Path, change, token);
+        var lines = await Task.Run(() => DiffLine.Parse(patch), token);
+        token.ThrowIfCancellationRequested();
+        if (!Lines.SequenceEqual(lines)) Lines = lines;
+        DiffMessage = "";
     }
 }

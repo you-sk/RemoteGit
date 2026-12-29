@@ -43,7 +43,8 @@ file as registrations. Startup still waits for you to select a repository.
 
 RemoteGit keeps up to eight recent worktree statuses in memory. **Stale**
 marks a previous result and its last read time while refreshing or after a
-failed or cancelled status read. Cached rows cannot open a diff until the
+failed or cancelled refresh, including a diff reload. A change to the branch,
+HEAD or worktree metadata invalidates the old snapshot. Cached rows cannot open a diff until the
 read succeeds. Choose **Refresh** to resume after an error or cancellation.
 Status and diff contents are never saved to the settings file.
 
@@ -132,7 +133,7 @@ worktree を選んだときやアプリに戻ったときに、worktree 一覧�
 
 画面下部の **Auto-refresh (30s)** をオンにすると、ウィンドウがアクティブな間、選択中の worktree だけを 30 秒ごとに更新します。処理中は次の更新を見送ります。初期値はオフで、変更は次回起動時も有効です。起動時に接続先を巡回することはありません。
 
-**Stale** は前回の取得結果を表示している印です。更新に失敗したときや更新を取り消したときは、取得時刻を確認し、**Refresh** で再試行してください。直近 8 件の worktree の状態はメモリ内だけに保持し、変更一覧や差分は設定ファイルに保存しません。
+**Stale** は前回の取得結果を表示している印です。ブランチや HEAD、worktree の登録状態の変化を検出すると古い表示を破棄します。差分の再取得を含め、更新に失敗したときや更新を取り消したときは、取得時刻を確認し、**Refresh** で再試行してください。直近 8 件の worktree の状態はメモリ内だけに保持し、変更一覧や差分は設定ファイルに保存しません。
 
 ### SSH 接続先の確認方法
 
