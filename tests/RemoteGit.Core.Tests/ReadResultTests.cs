@@ -23,6 +23,21 @@ public class ReadResultTests
         }
     }
 
+    private sealed class NoisyStartup : IGitExecutor
+    {
+        public Task<GitResult> RunAsync(string directory, string[] arguments, CancellationToken token)
+        {
+            Assert.Equal("--is-bare-repository", arguments[^1]);
+            return Task.FromResult(new GitResult(0, "Welcome!\nfalse\n"u8.ToArray(), ""));
+        }
+    }
+
+    [Fact]
+    public async Task RegistrationRejectsStartupTextBeforeReadingPaths()
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => new GitService(new NoisyStartup()).RegisterAsync(Root));
+    }
+
     [Fact]
     public async Task SuccessfulExitWithWarningCannotProveClean()
     {

@@ -71,10 +71,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void CancelRead()
     {
-        current.Cancel();
-        current.Dispose();
+        // Mark the old read cancelled immediately, but run process-tree
+        // termination callbacks off the UI thread.
+        _ = CancelAndDisposeAsync(current);
         current = new();
         CanCancel = false;
+    }
+
+    private static async Task CancelAndDisposeAsync(CancellationTokenSource source)
+    {
+        try { await source.CancelAsync().ConfigureAwait(false); }
+        finally { source.Dispose(); }
     }
 
     public void Cancel()
@@ -123,7 +130,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public async Task SaveHostAsync(SshHost? previous, string? alias)
     {
         if (!CanEdit || (previous == null && alias == null)) return;
-        CancelRead();
+        Cancel();
         saving = true;
         Notify();
         try
@@ -192,7 +199,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         if (!CanEdit || Selected?.Repository == null) return;
         saving = true;
         var repo = Selected.Repository;
-        CancelRead();
+        Cancel();
         Notify();
         try
         {

@@ -117,6 +117,10 @@ public class SshTests
             var trees = await remote.WorktreesAsync(b);
             Assert.Equal(2, trees.Count);
             Assert.Equal(await local.WorktreesAsync(a), trees);
+            var linked = Assert.Single(trees, t => !t.Main);
+            var linkedState = await remote.StatusAsync(b, linked.Path);
+            Assert.True(linkedState.IsClean, linkedState.Warning);
+            Assert.Equal("topic", linkedState.Branch);
             var state = await remote.StatusAsync(b, path);
             Assert.Equal("main", state.Branch);
             Assert.Equal(3, state.Changes.Count);
@@ -131,6 +135,10 @@ public class SshTests
                 var preview = await remote.DiffAsync(b, path, new Change(file, ChangeKind.Untracked, "?"));
                 Assert.Contains("unsupported", preview);
             }
+            var directoryLink = Directory.CreateSymbolicLink(Path.Combine(path, "external"), linked.Path);
+            await Assert.ThrowsAsync<IOException>(() =>
+                remote.DiffAsync(b, path, new Change("external/" + name, ChangeKind.Untracked, "?")));
+            directoryLink.Delete();
             File.Delete(Path.Combine(path, "link"));
             File.Delete(Path.Combine(path, "large"));
             await Assert.ThrowsAsync<InvalidDataException>(() =>

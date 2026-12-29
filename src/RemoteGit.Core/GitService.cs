@@ -46,8 +46,15 @@ public sealed class GitService(IGitExecutor executor)
     {
         if (!Absolute(path, Remote)) throw new ArgumentException("Choose an absolute directory.");
         var bare = await Read(path, token, "rev-parse", "--is-bare-repository").ConfigureAwait(false);
-        if (Porcelain.Decode(bare).Trim() == "true")
-            throw new NotSupportedException("Bare repositories are not supported.");
+        // A login script writing to stdout would also corrupt subsequent paths and diffs.
+        switch (Porcelain.Decode(bare))
+        {
+            case "true\n": throw new NotSupportedException("Bare repositories are not supported.");
+            case "false\n": break;
+            default: throw new InvalidDataException(Remote
+                ? "Unexpected Git output. Check that non-interactive SSH startup writes nothing to stdout."
+                : "Invalid Git repository response.");
+        }
         var root = await Location(path, "--show-toplevel", token).ConfigureAwait(false);
         return new(root, await Location(root, "--git-common-dir", token).ConfigureAwait(false), HostId);
     }
