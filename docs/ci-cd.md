@@ -18,3 +18,9 @@
 - 自動公開/自動マージなし。Release は明示承認後。
 
 Bootstrap では [CI](../.github/workflows/ci.yml) と [Windows ZIP](../.github/workflows/windows.yml) を実行する。ZIP 作成前に実行ファイル、ランタイム、描画ライブラリ、フォントの存在を確認する。Windows 実機での起動確認は別途行う。
+
+## Windows x64 のライセンス同梱
+
+- 発行時に RemoteGit の LICENSE、[第三者通知一覧](../THIRD-PARTY-NOTICES.txt)、licenses/ を同梱する。ZIP 全体を配布する。
+- Avalonia 本体と第三者通知、Inter フォントの SIL OFL、MicroCom、Tmds.DBus はリポジトリの licenses/ に収録。ANGLE、SkiaSharp、HarfBuzzSharp、.NET の通知は [WindowsNotices.targets](../src/RemoteGit.Desktop/WindowsNotices.targets) で復元済みの NuGet パッケージからコピーする。
+- SDK・依存更新時は発行先の RemoteGit.Desktop.deps.json と各パッケージのライセンスを確認し、一覧の「パッケージ名/バージョン、半角空白2個、通知ファイル名（空白区切り）」と同梱ファイル、コピー元を更新する。CI は ZIP 作成前に依存ごとの記載と通知ファイルの存在を検査する。
